@@ -2,8 +2,18 @@ import telebot
 import secret_info
 import weather
 from telebot import types
+import json
 
 bot = telebot.TeleBot(secret_info.Token)
+
+try:
+    with open("admin_list.json", "r")as file:
+        admin_list = json.load(file)
+except FileNotFoundError:
+    with open("admin_list.json", "w") as file:
+        json.dump([6657253887], file)
+    with open("admin_list.json", "r") as file:
+        admin_list = json.load(file)
 
 button_weather = types.InlineKeyboardButton("Дізнатися погоду", callback_data="weather")
 button_info = types.InlineKeyboardButton("Інформація про бота", callback_data="info")
@@ -14,6 +24,40 @@ button_menu = types.InlineKeyboardButton("Повернутися меню", call
 @bot.message_handler(commands=["start"])
 def start(message):
     main_menu(message.chat.id)
+    with open(f"user_ids/{message.from_user.id}.json", "w") as f:
+        user = [
+            message.from_user.id,
+            message.from_user.first_name,
+            message.from_user.last_name,
+            message.from_user.username
+        ]
+        json.dump(user, f)
+
+@bot.message_handler(commands=["admin"])
+def admin_console(message):
+    if message.from_user.id in admin_list:
+        bot.send_message(message.chat.id,"Введи ID кому хочеш написати")
+        bot.register_next_step_handler(message, admin_message_id)
+    else:
+        bot.send_message(message.chat.id,f"Гарна спроба {message.from_user.first_name.lower().strip()}")
+
+def admin_message_id(message):
+    sms = [message.text]
+    bot.send_message(message.chat.id, "Напиши що хочеш надіслати")
+    bot.register_next_step_handler(message, admin_message_sms_count,sms)
+
+def admin_message_sms_count(message, sms):
+    sms.append(message.text)
+    bot.send_message(message.chat.id, "Напишіть скільки раз продублювати повідомлення")
+    bot.register_next_step_handler(message, admin_send_message, sms)
+
+def admin_send_message(message, sms):
+    try:
+        sms.append(int(message.text))
+        for i in range(0,int(sms[2])):
+            bot.send_message(sms[0],sms[1])
+    except ValueError:
+        bot.send_message(message.chat.id, "Ти щось не так вказав дибіл")
 
 def city_command(message):
     func_weather(message.chat.id, message.text)
@@ -48,8 +92,8 @@ def add_favorite_city(message):
     markup.add(button_menu)
     city = weather.get_city_data(message.text)
     if city is not None:
-        with open(f"user_info/{message.from_user.id}.txt", "w") as file:
-            file.write(city["name"])
+        with open(f"user_info/{message.from_user.id}.txt", "w") as f:
+            f.write(city["name"])
             bot.send_message(message.chat.id,"Місто успішно збережено",reply_markup=markup)
     else:
         bot.send_message(message.chat.id,"Виникла помилка перевірте ім'я та спробуйте пізніше",reply_markup=markup)
@@ -73,8 +117,8 @@ def callback_weather(call):
         markup = types.InlineKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
         markup.add(button_menu)
         try:
-            with open(f"user_info/{call.message.chat.id}.txt", "r") as file:
-                data = file.read()
+            with open(f"user_info/{call.message.chat.id}.txt", "r") as f:
+                data = f.read()
                 if data == "":
                     bot.send_message(call.message.chat.id,"Немає інформації про улюблене місто",reply_markup=markup)
                 else:
