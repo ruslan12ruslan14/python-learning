@@ -7,3 +7,5 @@ token.py
 .env
 .zip
 secret_info.py
+TELEGRAM_TOKEN.py
+Tg_token.py

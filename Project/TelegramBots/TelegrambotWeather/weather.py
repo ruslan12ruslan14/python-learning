@@ -1,5 +1,4 @@
 import requests
-import json
 
 def get_city_data(city_name):
     try:
@@ -40,6 +39,8 @@ def get_weather(cords):
                 "wind_speed":wind_speed,
                 "code":code
             }
+        else:
+            return None
     except (requests.exceptions.ConnectionError,
             requests.exceptions.Timeout):
         return None
